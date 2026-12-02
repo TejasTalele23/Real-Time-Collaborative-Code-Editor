@@ -1,69 +1,146 @@
-// src/components/CodeEditor.tsx
-import { useEffect, useRef } from 'react';
-import { EditorState } from '@codemirror/state';
+import { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
+import { EditorState, Compartment } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
-import { javascript } from '@codemirror/lang-javascript';
+import { LanguageDescription } from '@codemirror/language';
+import { languages } from '@codemirror/language-data';
+import { oneDark } from '@codemirror/theme-one-dark';
 import { yCollab } from 'y-codemirror.next';
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 
-interface CodeEditorProps {
-  yText: Y.Text;
-  provider: WebsocketProvider;
-  userName: string;
-  userColor: string;
+export interface CodeEditorHandle {
+  scrollToCursor: (clientId: number) => void;
 }
 
-export const CodeEditor = ({ yText, provider, userName, userColor }: CodeEditorProps) => {
-  const editorRef = useRef<HTMLDivElement>(null);
+interface CodeEditorProps {
+  yText: Y.Text;
+  doc: Y.Doc;
+  provider: WebsocketProvider;
+  activeFile: string;
+  userName: string;
+  userColor: string;
+  readOnly: boolean;
+  onLanguageDetected?: (langName: string) => void;
+}
 
-  // Sync user profile to Yjs awareness whenever name or color changes
-  useEffect(() => {
-    provider.awareness.setLocalStateField('user', {
-      name: userName,
-      color: userColor,
-      colorLight: userColor + '33',
-    });
-  }, [provider, userName, userColor]);
+export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
+  (
+    { yText, doc, provider, activeFile, userName, userColor, readOnly, onLanguageDetected },
+    ref
+  ) => {
+    const editorRef = useRef<HTMLDivElement>(null);
+    const viewRef = useRef<EditorView | null>(null);
+    const languageCompartment = useRef(new Compartment());
+    const readOnlyCompartment = useRef(new Compartment());
 
-  // Mount CodeMirror once per yText/provider instance
-  useEffect(() => {
-    if (!editorRef.current) return;
-    editorRef.current.innerHTML = '';
+    useImperativeHandle(ref, () => ({
+      scrollToCursor: (clientId: number) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const state = provider.awareness.getStates().get(clientId);
+        if (!state?.cursor?.head) return;
 
-    const undoManager = new Y.UndoManager(yText);
+        const absPos = Y.createAbsolutePositionFromRelativePosition(state.cursor.head, doc);
+        if (absPos && absPos.type === yText) {
+          const clamped = Math.min(absPos.index, view.state.doc.length);
+          view.dispatch({
+            effects: EditorView.scrollIntoView(clamped, { y: 'center' }),
+          });
+        }
+      },
+    }));
 
-    const state = EditorState.create({
-      doc: yText.toString(),
-      extensions: [
-        basicSetup,
-        javascript(),
-        yCollab(yText, provider.awareness, { undoManager }),
-      ],
-    });
+    useEffect(() => {
+      provider.awareness.setLocalStateField('user', {
+        name: userName,
+        color: userColor,
+        colorLight: userColor + '33',
+        activeFile,
+      });
+    }, [provider, userName, userColor, activeFile]);
 
-    const view = new EditorView({
-      state,
-      parent: editorRef.current,
-    });
+    useEffect(() => {
+      let cancelled = false;
+      const desc = LanguageDescription.matchFilename(languages, activeFile);
+      onLanguageDetected?.(desc ? desc.name : 'Plain Text');
 
-    return () => {
-      undoManager.destroy();
-      view.destroy();
-    };
-  }, [yText, provider]);
+      if (!desc) {
+        viewRef.current?.dispatch({
+          effects: languageCompartment.current.reconfigure([]),
+        });
+        return;
+      }
 
-  return (
-    <div
-      ref={editorRef}
-      style={{
-        border: '1px solid #ccc',
-        borderRadius: '6px',
-        minHeight: '450px',
-        width: '100%',
-        overflow: 'hidden',
-      }}
-    />
-  );
-};
+      desc.load().then((support) => {
+        if (!cancelled && viewRef.current) {
+          viewRef.current.dispatch({
+            effects: languageCompartment.current.reconfigure(support),
+          });
+        }
+      });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [activeFile, onLanguageDetected]);
+
+    useEffect(() => {
+      if (!viewRef.current) return;
+      viewRef.current.dispatch({
+        effects: readOnlyCompartment.current.reconfigure(EditorState.readOnly.of(readOnly)),
+      });
+    }, [readOnly]);
+
+    useEffect(() => {
+      if (!editorRef.current) return;
+      editorRef.current.innerHTML = '';
+
+      const undoManager = new Y.UndoManager(yText);
+
+      const state = EditorState.create({
+        doc: yText.toString(),
+        extensions: [
+          basicSetup,
+          oneDark,
+          languageCompartment.current.of([]),
+          readOnlyCompartment.current.of(EditorState.readOnly.of(readOnly)),
+          yCollab(yText, provider.awareness, { undoManager }),
+        ],
+      });
+
+      const view = new EditorView({
+        state,
+        parent: editorRef.current,
+      });
+
+      viewRef.current = view;
+
+      const desc = LanguageDescription.matchFilename(languages, activeFile);
+      if (desc) {
+        desc.load().then((support) => {
+          view.dispatch({
+            effects: languageCompartment.current.reconfigure(support),
+          });
+        });
+      }
+
+      return () => {
+        undoManager.destroy();
+        view.destroy();
+        viewRef.current = null;
+      };
+    }, [yText, provider]);
+
+    return (
+      <div
+        ref={editorRef}
+        style={{
+          height: '100%',
+          width: '100%',
+          overflow: 'hidden',
+        }}
+      />
+    );
+  }
+);
