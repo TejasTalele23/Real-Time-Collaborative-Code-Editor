@@ -1,0 +1,17 @@
+# Environment files & secrets
+.env
+.env.*
+!.env.example
+server/.env
+client/.env
+
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+
+# Backend runtime state & metadata
+server/yjs-storage/
+server/rooms-meta.json
+yjs-storage/
+rooms-meta.json
