@@ -21,7 +21,7 @@ export async function fetchGitHubGistFiles(gistUrlOrId: string): Promise<Record<
   if (!match) {
     throw new Error('Invalid GitHub Gist URL or ID.');
   }
-  const gistId = match[1];
+  
   const res = await fetch(`[https://api.github.com/gists/$](https://api.github.com/gists/$){gistId}`);
   if (!res.ok) {
     throw new Error(`Failed to fetch Gist (${res.status}). Ensure it is a public Gist.`);
