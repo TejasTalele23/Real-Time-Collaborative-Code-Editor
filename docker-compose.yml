@@ -1,0 +1,20 @@
+services:
+  collab-server:
+    build: ./server
+    container_name: collab-ide-server
+    restart: unless-stopped
+    ports:
+      - "1234:1234"
+    environment:
+      - PORT=1234
+      - ROOM_SECRET=${ROOM_SECRET:-change-this-in-production}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gemini-3.8-flash}
+      - USE_DOCKER=false
+    volumes:
+      - collab-yjs-data:/app/yjs-storage
+      - ./server/rooms-meta.json:/app/rooms-meta.json
+
+volumes:
+  collab-yjs-data:

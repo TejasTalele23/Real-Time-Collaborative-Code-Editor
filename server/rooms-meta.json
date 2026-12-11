@@ -46,5 +46,37 @@
     "passwordHash": null,
     "createdAt": "2026-12-02T16:59:38.737Z",
     "updatedAt": "2026-12-02T17:13:24.835Z"
+  },
+  "a6f83682": {
+    "roomId": "a6f83682",
+    "title": "Workspace a6f83682",
+    "owner": "Dev-683",
+    "passwordHash": null,
+    "createdAt": "2026-12-11T05:16:55.876Z",
+    "updatedAt": "2026-12-11T05:17:00.481Z"
+  },
+  "f4c457e9": {
+    "roomId": "f4c457e9",
+    "title": "new",
+    "owner": "Dev-683",
+    "passwordHash": null,
+    "createdAt": "2026-12-11T05:17:16.515Z",
+    "updatedAt": "2026-12-11T05:17:16.795Z"
+  },
+  "f06cd999": {
+    "roomId": "f06cd999",
+    "title": "new",
+    "owner": "Dev-683",
+    "passwordHash": null,
+    "createdAt": "2026-12-11T05:17:40.780Z",
+    "updatedAt": "2026-12-11T05:17:41.073Z"
+  },
+  "a13bf58f": {
+    "roomId": "a13bf58f",
+    "title": "Workspace a13bf58f",
+    "owner": "Dev-683",
+    "passwordHash": null,
+    "createdAt": "2026-12-11T05:17:51.605Z",
+    "updatedAt": "2026-12-11T05:17:51.729Z"
   }
 }
